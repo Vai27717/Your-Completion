@@ -111,7 +111,7 @@
           <p class="ve-customer-note" style="margin-top:12px">ही Admin View फक्त आधी Submit झालेली माहिती पाहण्यासाठी आहे. Client ची Submit केलेली माहिती बदलता किंवा पुन्हा Submit करता येणार नाही.</p>`;
         throw Object.assign(new Error("__ADMIN_READ_ONLY__"),{locked:true});
       }
-      const availableItems = Array.isArray(data.haveCheckedItems) && data.haveCheckedItems.length ? data.haveCheckedItems : defaultItems;
+      const availableItems = Array.isArray(data.haveCheckedItems) ? data.haveCheckedItems : defaultItems;
       root.querySelector("#ve-customer-status").outerHTML = `
         <div class="ve-customer-meta"><b>Client:</b> ${esc(data.clientName || "") }<br><b>Invoice No:</b> ${esc(invoiceNo)}<br><b>Work:</b> ${esc(data.subject || "")}</div>
         <p style="font-weight:700;margin:12px 0 5px">HAVE CHECKED:</p>
