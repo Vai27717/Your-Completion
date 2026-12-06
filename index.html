@@ -29,7 +29,7 @@
 <body>
 <script type="module" id="ve-completion-customer-module">
   import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
-  import { getFirestore, setDoc, getDoc, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
+  import { getFirestore, setDoc, getDoc, doc, updateDoc, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
   const completionFirebaseConfig = {
     apiKey: "AIzaSyBaaV8A69XqckjnVuMCy6F5GyEuqRJvt_Y",
@@ -59,11 +59,14 @@
     },
     async submitCustomerResponse(id, token, response) {
       const ref = completionDoc(id);
-      const snap = await getDoc(ref);
-      if (!snap.exists()) throw new Error("Completion Form सापडला नाही.");
-      const saved = snap.data();
-      if (!saved.clientToken || saved.clientToken !== token) throw new Error("ही Client Link योग्य नाही किंवा कालबाह्य झाली आहे.");
-      await updateDoc(ref, { clientResponse: response, clientResponseAt: serverTimestamp() });
+      await runTransaction(completionDb, async tx => {
+        const snap=await tx.get(ref);
+        if(!snap.exists()) throw new Error("Completion Form सापडला नाही.");
+        const saved=snap.data();
+        if(!saved.clientToken || saved.clientToken!==token) throw new Error("ही Client Link योग्य नाही किंवा कालबाह्य झाली आहे.");
+        if(saved.clientResponse) throw new Error("ही Completion माहिती आधीच Submit झाली आहे. बदलासाठी Vaibhav Enterprises शी संपर्क करा.");
+        tx.update(ref,{clientResponse:response,clientResponseAt:serverTimestamp()});
+      });
       return true;
     }
   };
@@ -87,6 +90,10 @@
       if (!snap.exists()) throw new Error("Completion Form सापडला नाही.");
       const data = snap.data();
       if (!data.clientToken || data.clientToken !== clientKey) throw new Error("ही Client Link योग्य नाही.");
+      if (data.clientResponse) {
+        root.querySelector("#ve-customer-status").outerHTML = '<div style="text-align:center;padding:24px 8px"><h2 style="color:#166534">Thank You!</h2><p>तुमची Completion माहिती आणि Signature आधीच Submit झाली आहे.</p><p>Signature आता बदलता किंवा Delete करता येणार नाही. आवश्यक असल्यास Vaibhav Enterprises शी संपर्क करा.</p></div>';
+        throw Object.assign(new Error("__LOCKED_SUBMISSION__"),{locked:true});
+      }
       const availableItems = Array.isArray(data.haveCheckedItems) && data.haveCheckedItems.length ? data.haveCheckedItems : defaultItems;
       root.querySelector("#ve-customer-status").outerHTML = `
         <div class="ve-customer-meta"><b>Client:</b> ${esc(data.clientName || "") }<br><b>Invoice No:</b> ${esc(invoiceNo)}<br><b>Work:</b> ${esc(data.subject || "")}</div>
@@ -123,7 +130,7 @@
         const rect = canvas.getBoundingClientRect();
         const ratio = Math.max(1, window.devicePixelRatio || 1);
         canvas.width = Math.max(1, Math.round(rect.width * ratio)); canvas.height = Math.max(1, Math.round(170 * ratio));
-        ctx.setTransform(ratio,0,0,ratio,0,0); ctx.lineWidth = 2.4; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#111827";
+        ctx.setTransform(ratio,0,0,ratio,0,0); ctx.lineWidth = 3.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#0876d1";
         if (old) { const img = new Image(); img.onload = () => ctx.drawImage(img,0,0,rect.width,170); img.src = old; }
       };
       resizeCanvas();
@@ -144,7 +151,7 @@
         } catch(err) { feedback.textContent="Submit झाले नाही: " + (err.message || err); btn.disabled=false; btn.textContent="Submit Completion"; }
       });
     } catch (err) {
-      root.querySelector("#ve-customer-status").textContent = err.message || "Completion Form उघडता आला नाही.";
+      if (!err.locked) { const status=root.querySelector("#ve-customer-status"); if(status) status.textContent = err.message || "Completion Form उघडता आला नाही."; }
     }
   }
 </script>
