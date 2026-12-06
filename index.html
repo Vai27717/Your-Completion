@@ -72,6 +72,7 @@
   };
 
   const urlParams = new URLSearchParams(window.location.search);
+  const isCompletionAdminView = urlParams.get("admin") === "1";
   if (urlParams.get("view") === "completion") {
     const invoiceNo = urlParams.get("id") || "";
     const clientKey = urlParams.get("key") || "";
@@ -90,9 +91,21 @@
       if (!snap.exists()) throw new Error("Completion Form सापडला नाही.");
       const data = snap.data();
       if (!data.clientToken || data.clientToken !== clientKey) throw new Error("ही Client Link योग्य नाही.");
-      if (data.clientResponse) {
+      if (data.clientResponse && !isCompletionAdminView) {
         root.querySelector("#ve-customer-status").outerHTML = '<div style="text-align:center;padding:24px 8px"><h2 style="color:#166534">Thank You!</h2><p>तुमची Completion माहिती आणि Signature आधीच Submit झाली आहे.</p><p>Signature आता बदलता किंवा Delete करता येणार नाही. आवश्यक असल्यास Vaibhav Enterprises शी संपर्क करा.</p></div>';
         throw Object.assign(new Error("__LOCKED_SUBMISSION__"),{locked:true});
+      }
+      if (data.clientResponse && isCompletionAdminView) {
+        const response = data.clientResponse;
+        const selected = Array.isArray(response.checkedItems) ? response.checkedItems : [];
+        root.querySelector("#ve-customer-status").outerHTML = `
+          <div class="ve-customer-meta"><b>Admin View – Submitted Completion</b><br><b>Client:</b> ${esc(data.clientName || response.clientName || "")}<br><b>Invoice No:</b> ${esc(invoiceNo)}<br><b>Work:</b> ${esc(data.subject || "")}</div>
+          <p style="font-weight:700;margin:12px 0 5px">HAVE CHECKED – Client Submitted Items</p>
+          <div class="ve-customer-list">${selected.map(item=>`<label class="ve-customer-item"><input type="checkbox" checked disabled><span>${esc(item)}</span></label>`).join("") || "कोणतेही काम निवडलेले नाही."}</div>
+          <p style="font-weight:700;margin:16px 0 7px">Client Signature</p>
+          ${response.signature ? `<img alt="Client Signature" src="${esc(response.signature)}" style="display:block;width:100%;max-width:500px;height:170px;object-fit:contain;border:1px solid #cbd5e1;border-radius:10px;background:#fff">` : "Signature उपलब्ध नाही."}
+          <p class="ve-customer-note" style="margin-top:12px">ही Admin View फक्त आधी Submit झालेली माहिती पाहण्यासाठी आहे. Client ची Submit केलेली माहिती बदलता किंवा पुन्हा Submit करता येणार नाही.</p>`;
+        throw Object.assign(new Error("__ADMIN_READ_ONLY__"),{locked:true});
       }
       const availableItems = Array.isArray(data.haveCheckedItems) && data.haveCheckedItems.length ? data.haveCheckedItems : defaultItems;
       root.querySelector("#ve-customer-status").outerHTML = `
