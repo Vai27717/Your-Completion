@@ -19,7 +19,7 @@
 .ve-customer-add input{flex:1;min-width:0;border:1px solid #cbd5e1;border-radius:8px;padding:11px;color:#111;background:#fff}
 .ve-customer-btn{border:0;border-radius:9px;padding:12px 16px;background:#0876bd;color:#fff;font-weight:700;cursor:pointer;min-height:44px}
 .ve-customer-btn.secondary{background:#475569}
-.ve-customer-sign{width:100%;height:170px;display:block;border:2px dashed #94a3b8;border-radius:10px;background:#fff;touch-action:none}
+.ve-customer-sign{width:100%;height:140px;display:block;border:2px dashed #94a3b8;border-radius:10px;background:#fff;touch-action:none}
 .ve-customer-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
 .ve-customer-actions .ve-customer-btn{flex:1}
 .ve-customer-note{font-size:12px;color:#64748b;line-height:1.5}
@@ -103,7 +103,11 @@
           <p style="font-weight:700;margin:12px 0 5px">HAVE CHECKED – Client Submitted Items</p>
           <div class="ve-customer-list">${selected.map(item=>`<label class="ve-customer-item"><input type="checkbox" checked disabled><span>${esc(item)}</span></label>`).join("") || "कोणतेही काम निवडलेले नाही."}</div>
           <p style="font-weight:700;margin:16px 0 7px">Client Signature</p>
-          ${response.signature ? `<img alt="Client Signature" src="${esc(response.signature)}" style="display:block;width:100%;max-width:500px;height:170px;object-fit:contain;border:1px solid #cbd5e1;border-radius:10px;background:#fff">` : "Signature उपलब्ध नाही."}
+          ${response.signature ? `<img alt="Client Signature" src="${esc(response.signature)}" style="display:block;width:100%;max-width:500px;height:140px;object-fit:contain;border:1px solid #cbd5e1;border-radius:10px;background:#fff">` : "Client Signature उपलब्ध नाही."}
+          <p style="font-weight:700;margin:16px 0 7px">1. Witness – ${esc(response.witness1Name || "")}</p>
+          ${response.witness1Signature ? `<img alt="Witness 1 Signature" src="${esc(response.witness1Signature)}" style="display:block;width:100%;max-width:500px;height:120px;object-fit:contain;border:1px solid #cbd5e1;border-radius:10px;background:#fff">` : "Witness 1 Signature उपलब्ध नाही."}
+          <p style="font-weight:700;margin:16px 0 7px">2. Witness – ${esc(response.witness2Name || "")}</p>
+          ${response.witness2Signature ? `<img alt="Witness 2 Signature" src="${esc(response.witness2Signature)}" style="display:block;width:100%;max-width:500px;height:120px;object-fit:contain;border:1px solid #cbd5e1;border-radius:10px;background:#fff">` : "Witness 2 Signature उपलब्ध नाही."}
           <p class="ve-customer-note" style="margin-top:12px">ही Admin View फक्त आधी Submit झालेली माहिती पाहण्यासाठी आहे. Client ची Submit केलेली माहिती बदलता किंवा पुन्हा Submit करता येणार नाही.</p>`;
         throw Object.assign(new Error("__ADMIN_READ_ONLY__"),{locked:true});
       }
@@ -117,8 +121,17 @@
         <div class="ve-customer-add"><input id="ve-customer-new-item" type="text" placeholder="नवीन काम लिहा"><button class="ve-customer-btn" id="ve-customer-add-btn" type="button">+ New Add</button></div>
         <p style="font-weight:700;margin:16px 0 7px">Client Signature</p>
         <canvas id="ve-customer-signature" class="ve-customer-sign"></canvas>
-        <p class="ve-customer-note">वरील बॉक्समध्ये बोटाने किंवा माऊसने सही करा. Submit करण्यापूर्वी सही स्पष्ट आहे याची खात्री करा.</p>
-        <div class="ve-customer-actions"><button class="ve-customer-btn secondary" id="ve-customer-clear" type="button">Clear Signature</button><button class="ve-customer-btn" id="ve-customer-submit" type="button">Submit Completion</button></div>
+        <button class="ve-customer-btn secondary" id="ve-customer-clear" type="button">Clear Client Signature</button>
+        <p style="font-weight:700;margin:16px 0 7px">1. Witness Name</p>
+        <input id="ve-customer-witness1-name" type="text" placeholder="Witness 1 Name" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:8px">
+        <canvas id="ve-customer-witness1-signature" class="ve-customer-sign"></canvas>
+        <button class="ve-customer-btn secondary" id="ve-customer-witness1-clear" type="button">Clear Witness 1 Signature</button>
+        <p style="font-weight:700;margin:16px 0 7px">2. Witness Name</p>
+        <input id="ve-customer-witness2-name" type="text" placeholder="Witness 2 Name" style="width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:8px">
+        <canvas id="ve-customer-witness2-signature" class="ve-customer-sign"></canvas>
+        <button class="ve-customer-btn secondary" id="ve-customer-witness2-clear" type="button">Clear Witness 2 Signature</button>
+        <p class="ve-customer-note">Client आणि Witness यांनी आपापल्या सहीच्या बॉक्समध्ये बोटाने सही करावी. Witness सही ऐच्छिक आहे.</p>
+        <div class="ve-customer-actions"><button class="ve-customer-btn" id="ve-customer-submit" type="button">Submit Completion</button></div>
         <p class="ve-customer-note" id="ve-customer-feedback" aria-live="polite"></p>`;
 
       const list = root.querySelector("#ve-customer-check-list");
@@ -135,31 +148,47 @@
         label.append(checkbox, span); list.appendChild(label); input.value = "";
       });
 
-      const canvas = root.querySelector("#ve-customer-signature");
-      const ctx = canvas.getContext("2d");
-      let drawing = false, hasInk = false;
-      const resizeCanvas = () => {
-        const old = hasInk ? canvas.toDataURL("image/png") : "";
-        const rect = canvas.getBoundingClientRect();
-        const ratio = Math.max(1, window.devicePixelRatio || 1);
-        canvas.width = Math.max(1, Math.round(rect.width * ratio)); canvas.height = Math.max(1, Math.round(170 * ratio));
-        ctx.setTransform(ratio,0,0,ratio,0,0); ctx.lineWidth = 3.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#0876d1";
-        if (old) { const img = new Image(); img.onload = () => ctx.drawImage(img,0,0,rect.width,170); img.src = old; }
+      const makeSignaturePad = (selector, clearSelector) => {
+        const canvas = root.querySelector(selector);
+        const ctx = canvas.getContext("2d");
+        let drawing = false, hasInk = false;
+        const height = 140;
+        const resizeCanvas = () => {
+          const old = hasInk ? canvas.toDataURL("image/png") : "";
+          const rect = canvas.getBoundingClientRect();
+          const ratio = Math.max(1, window.devicePixelRatio || 1);
+          canvas.width = Math.max(1, Math.round(rect.width * ratio)); canvas.height = Math.max(1, Math.round(height * ratio));
+          ctx.setTransform(ratio,0,0,ratio,0,0); ctx.lineWidth = 3.2; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#0876d1";
+          if (old) { const img = new Image(); img.onload = () => ctx.drawImage(img,0,0,rect.width,height); img.src = old; }
+        };
+        resizeCanvas();
+        const point = ev => { const r = canvas.getBoundingClientRect(); return {x:ev.clientX-r.left,y:ev.clientY-r.top}; };
+        canvas.addEventListener("pointerdown", ev => { drawing=true; hasInk=true; canvas.setPointerCapture(ev.pointerId); const p=point(ev); ctx.beginPath(); ctx.moveTo(p.x,p.y); });
+        canvas.addEventListener("pointermove", ev => { if(!drawing)return; const p=point(ev); ctx.lineTo(p.x,p.y); ctx.stroke(); });
+        const stop = () => { drawing=false; }; canvas.addEventListener("pointerup",stop); canvas.addEventListener("pointercancel",stop); canvas.addEventListener("pointerleave",stop);
+        root.querySelector(clearSelector).addEventListener("click", () => { ctx.clearRect(0,0,canvas.width,canvas.height); hasInk=false; });
+        return { data: () => hasInk ? canvas.toDataURL("image/png") : "", hasInk: () => hasInk };
       };
-      resizeCanvas();
-      const point = ev => { const r = canvas.getBoundingClientRect(); return {x:ev.clientX-r.left,y:ev.clientY-r.top}; };
-      canvas.addEventListener("pointerdown", ev => { drawing=true; hasInk=true; canvas.setPointerCapture(ev.pointerId); const p=point(ev); ctx.beginPath(); ctx.moveTo(p.x,p.y); });
-      canvas.addEventListener("pointermove", ev => { if(!drawing)return; const p=point(ev); ctx.lineTo(p.x,p.y); ctx.stroke(); });
-      const stop = () => { drawing=false; }; canvas.addEventListener("pointerup",stop); canvas.addEventListener("pointercancel",stop); canvas.addEventListener("pointerleave",stop);
-      root.querySelector("#ve-customer-clear").addEventListener("click", () => { ctx.clearRect(0,0,canvas.width,canvas.height); hasInk=false; });
+      const clientPad = makeSignaturePad("#ve-customer-signature", "#ve-customer-clear");
+      const witness1Pad = makeSignaturePad("#ve-customer-witness1-signature", "#ve-customer-witness1-clear");
+      const witness2Pad = makeSignaturePad("#ve-customer-witness2-signature", "#ve-customer-witness2-clear");
       root.querySelector("#ve-customer-submit").addEventListener("click", async () => {
         const feedback = root.querySelector("#ve-customer-feedback");
         const checkedItems = Array.from(list.querySelectorAll("input[type=checkbox]:checked")).map(el=>el.value.trim()).filter(Boolean);
         if (!checkedItems.length) { feedback.textContent="कृपया किमान एक पूर्ण झालेले काम निवडा."; return; }
-        if (!hasInk) { feedback.textContent="कृपया Signature करा."; return; }
+        if (!clientPad.hasInk()) { feedback.textContent="कृपया Client Signature करा."; return; }
+        if (!root.querySelector("#ve-customer-witness1-name").value.trim() || !witness1Pad.hasInk()) { feedback.textContent="कृपया Witness 1 चे नाव आणि सही पूर्ण करा."; return; }
+        if (!root.querySelector("#ve-customer-witness2-name").value.trim() || !witness2Pad.hasInk()) { feedback.textContent="कृपया Witness 2 चे नाव आणि सही पूर्ण करा."; return; }
         const btn = root.querySelector("#ve-customer-submit"); btn.disabled=true; btn.textContent="Submitting...";
         try {
-          await window.veCompletionApi.submitCustomerResponse(invoiceNo, clientKey, {clientName:data.clientName || "", checkedItems, signature:canvas.toDataURL("image/png"), submittedAt:new Date().toISOString()});
+          await window.veCompletionApi.submitCustomerResponse(invoiceNo, clientKey, {
+            clientName:data.clientName || "", checkedItems, signature:clientPad.data(),
+            witness1Name:root.querySelector("#ve-customer-witness1-name").value.trim(),
+            witness1Signature:witness1Pad.data(),
+            witness2Name:root.querySelector("#ve-customer-witness2-name").value.trim(),
+            witness2Signature:witness2Pad.data(),
+            submittedAt:new Date().toISOString()
+          });
           root.querySelector(".ve-customer-card").innerHTML='<h1 class="ve-customer-title">Thank You!</h1><p style="text-align:center;color:#166534;font-weight:700">तुमची Completion माहिती आणि Signature यशस्वीपणे Submit झाली आहे.</p><p style="text-align:center">Vaibhav Enterprises</p>';
         } catch(err) { feedback.textContent="Submit झाले नाही: " + (err.message || err); btn.disabled=false; btn.textContent="Submit Completion"; }
       });
